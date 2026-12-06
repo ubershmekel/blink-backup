@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+blink_creds.json
+state.json
+state.json.tmp
+state.before-*.json
+delete_verdict.json
+archive/
+diag/
+logs/
