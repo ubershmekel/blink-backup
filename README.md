@@ -5,7 +5,10 @@ the network — no removing the card — and optionally delete them from the car
 afterwards.
 
 Built on [blinkpy](https://github.com/fronzbot/blinkpy). Everything on the PC
-side is additive: **the archive is never pruned.** Only the SD card is.
+side is additive: `backup` never deletes anything from the archive, and `prune`
+only touches the SD card. The one exception is the opt-in
+[`compact`](#compacting-old-months) command, which is a dry run unless you pass
+`--confirm`.
 
 ---
 
@@ -27,6 +30,7 @@ variables win over `.env`.
 | Variable | Meaning | Default |
 |---|---|---|
 | `BLINK_ARCHIVE` | folder the clips are downloaded into | `archive\` next to the script |
+| `BLINK_DOOR_CAMERAS` | comma-separated camera names `compact` treats as door cameras | none |
 
 The scheduled task and the tray app both go through `blink_backup.py`, so a `.env`
 file is the easiest way to configure them.
@@ -241,8 +245,39 @@ Safety rules, all enforced in code:
 - Default `--older-than-days 7`; `--max N` caps deletes per run.
 - After the batch it re-reads the manifest and reports how many actually
   disappeared, rather than trusting the 200s.
-- **It never touches `archive\`.** There is no code path in this project that
-  deletes anything from the PC-side archive.
+- **`prune` never touches the PC archive.** Only the separate, opt-in `compact`
+  command thins the archive.
+
+---
+
+## Compacting old months
+
+```powershell
+# dry run: shows per-month sizes before/after, changes nothing
+.\.venv\Scripts\python.exe blink_backup.py compact
+
+# for real
+.\.venv\Scripts\python.exe blink_backup.py compact --confirm
+```
+
+**This permanently deletes clips from your PC archive.** It is the only command
+that does. It is a dry run unless `--confirm` is given, and it needs `ffmpeg` and
+`ffprobe` on your PATH (it uses NVENC if available, otherwise libx265).
+
+For each month that ended more than `--keep-days` (default 60) ago it:
+
+1. builds one silent 720p timelapse per camera (`timelapse_<Camera>.mp4`);
+2. keeps, re-encoded to silent 720p HEVC, the first clip of each "event" (no clip
+   from that camera in the previous `--event-gap` seconds) and any clip within
+   `--door-window` seconds of a door-camera clip (see `BLINK_DOOR_CAMERAS`);
+3. deletes every other clip, capping the month at `--month-cap-mb`;
+4. writes `compact_manifest.json` in the month folder listing every original clip.
+
+Nothing is deleted until the replacements are encoded and verified with
+`ffprobe`; an interrupted run is finished from its manifest on the next run.
+Compacted clips are recorded in `state.json` so `backup` does not download them
+again. Anything under `archive\keep\` and the newest `--keep-days` are never
+touched. Try it on one month first with `--month 26-03`.
 
 ---
 
@@ -298,7 +333,8 @@ show up in that list.
 | `blink_creds.json` | tokens (no password). **Secret.** gitignored |
 | `state.json` | which clips have been downloaded |
 | `delete_verdict.json` | result of `verify-delete`; gates `prune` |
-| `archive\YYYY\MM\` | your clips. Never pruned by this tool |
+| `compact.py` | the `compact` command (opt-in; needs `ffmpeg` and `ffprobe` on PATH) |
+| `archive\` | your clips. Only `compact --confirm` ever deletes from it |
 | `diag\` | raw API responses, for inspection |
 | `logs\` | scheduled-run logs |
 

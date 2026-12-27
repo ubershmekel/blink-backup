@@ -14,6 +14,9 @@ Commands
                   re-read a fresh manifest, and report whether it really went.
   prune           Opt-in: delete already-downloaded clips from the card.
                   Requires --confirm. Never touches the PC-side archive.
+  compact         Opt-in: shrink months older than 60 days of the PC-side
+                  archive to timelapses + highlight clips (see compact.py).
+                  Dry run unless --confirm.
 
 Design notes (why this doesn't use blinkpy's own clip-tracking)
 ---------------------------------------------------------------
@@ -634,6 +637,8 @@ async def cmd_backup(args) -> int:
             if cutoff and as_utc(item.created_at) < cutoff:
                 continue
             key, record = find_record(clips, index, item)
+            if record and record.get("compacted"):
+                continue  # deliberately thinned out by `compact`; don't fetch it again
             if record and record.get("file"):
                 existing = archive_root / record["file"]
                 if existing.exists() and existing.stat().st_size > 0:
@@ -916,6 +921,9 @@ async def cmd_prune(args) -> int:
             _key, record = find_record(clips, index, item)
             if not record or not record.get("file"):
                 continue  # never delete something we have no record of downloading
+            if record.get("compacted"):
+                eligible.append(item)  # we had it, and `compact` chose not to keep it
+                continue
             local = archive_root / record["file"]
             if not local.exists() or local.stat().st_size <= 0:
                 LOG.warning("Skipping %s: local copy missing at %s", item.id, local)
@@ -1042,7 +1050,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="prune even without a positive verify-delete verdict",
     )
+    import compact
+
+    compact.add_parser(sub)
     return parser
+
+
+async def cmd_compact(args) -> int:
+    import compact
+
+    return compact.run(args, load_json, save_json_atomic)
 
 
 HANDLERS = {
@@ -1052,6 +1069,7 @@ HANDLERS = {
     "notify": cmd_notify,
     "verify-delete": cmd_verify_delete,
     "prune": cmd_prune,
+    "compact": cmd_compact,
 }
 
 
