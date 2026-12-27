@@ -18,6 +18,19 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1
 
 That creates `.venv\` and installs blinkpy.
 
+## Configuration
+
+Settings come from environment variables, or from a `.env` file next to
+`blink_backup.py` (copy `.env.example`; `.env` is gitignored). Real environment
+variables win over `.env`.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `BLINK_ARCHIVE` | folder the clips are downloaded into | `archive\` next to the script |
+
+The scheduled task and the tray app both go through `blink_backup.py`, so a `.env`
+file is the easiest way to configure them.
+
 ## Log in (once) — this is the 2FA step
 
 ```powershell

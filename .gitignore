@@ -9,3 +9,4 @@ archive/
 diag/
 logs/
 status.json
+.env

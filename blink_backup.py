@@ -58,7 +58,22 @@ from blinkpy.sync_module import LocalStorageMediaItem
 HERE = Path(__file__).resolve().parent
 DEFAULT_CREDS = HERE / "blink_creds.json"
 DEFAULT_STATE = HERE / "state.json"
-DEFAULT_ARCHIVE = Path(r"archive")
+def _load_dotenv(path: Path) -> None:
+    """Minimal .env loader (KEY=VALUE lines). Real environment variables win."""
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
+_load_dotenv(HERE / ".env")
+DEFAULT_ARCHIVE = Path(os.environ.get("BLINK_ARCHIVE") or HERE / "archive")
 DIAG_DIR = HERE / "diag"
 VERDICT_FILE = HERE / "delete_verdict.json"
 
