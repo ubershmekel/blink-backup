@@ -8,3 +8,4 @@ delete_verdict.json
 archive/
 diag/
 logs/
+status.json

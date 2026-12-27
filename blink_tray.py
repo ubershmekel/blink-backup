@@ -45,7 +45,7 @@ ICON_GREY   = _make_icon("#6b7280")
 
 def read_status() -> dict:
     try:
-        with open(STATUS_FILE, "r", encoding="utf-8") as f:
+        with open(STATUS_FILE, "r", encoding="utf-8-sig") as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
@@ -101,6 +101,13 @@ def make_menu(status: dict, icon_ref: list) -> pystray.Menu:
     def on_open_log(icon, item):
         open_log(status)
 
+    def on_open_logs_folder(icon, item):
+        os.startfile(str(HERE / "logs"))
+
+    def on_open_backup(icon, item):
+        from blink_backup import DEFAULT_ARCHIVE
+        os.startfile(str(DEFAULT_ARCHIVE))
+
     def on_quit(icon, item):
         icon.stop()
 
@@ -108,12 +115,17 @@ def make_menu(status: dict, icon_ref: list) -> pystray.Menu:
         pystray.MenuItem(f"{state}  —  {ran_at}", None, enabled=False),
     ]
     if summary:
-        # Split long summary across multiple disabled lines
-        for chunk in [summary[i:i+60] for i in range(0, min(len(summary), 180), 60)]:
-            items.append(pystray.MenuItem(chunk, None, enabled=False))
+        if status.get("ok"):
+            lines = [s.split(" Archive:")[0] for s in summary.split(" | ")[-1:]]
+        else:
+            lines = [summary[i:i+60] for i in range(0, min(len(summary), 180), 60)]
+        for line in lines:
+            items.append(pystray.MenuItem(line, None, enabled=False))
     items += [
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Open log", on_open_log),
+        pystray.MenuItem("Open backup folder", on_open_backup),
+        pystray.MenuItem("Open latest log", on_open_log),
+        pystray.MenuItem("Open logs folder", on_open_logs_folder),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Quit", on_quit),
     ]
